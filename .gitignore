@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.key
+*-key.json
+.margin/
+.next/
+dist/
+*.sqlite
+*.db
+.DS_Store
+packages/api/data/
+*.tsbuildinfo

@@ -1,0 +1,13 @@
+{
+  "name": "margin",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @margin/web",
+    "build:web": "npm run build -w @margin/web",
+    "dev:api": "npm run dev -w @margin/api",
+    "start:api": "npm run start -w @margin/api"
+  }
+}
