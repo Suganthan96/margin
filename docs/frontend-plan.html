@@ -1,0 +1,306 @@
+<title>Margin Frontend Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: free-flowing, no boxes. Soft red blobs and round shapes instead of panels, spacing instead of lines, pill buttons, a slightly tilted page as the hero image. Single light theme by choice. */
+:root {
+  --paper: #FFFFFF;
+  --ink: #111111;
+  --red: #D23A2A;
+  --red-50: #FCEFED;
+  --red-100: #F7DAD5;
+  --grey: #6B6966;
+  --soft: #F6F4F3;
+  --on-dark: #F4F2F0;
+  --display: "Newsreader", Georgia, "Times New Roman", serif;
+  --ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink);
+  font-family: var(--ui); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 80px;
+}
+:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; border-radius: 8px; }
+.wrap { max-width: 1000px; margin: 0 auto; }
+.logo { display: inline-flex; align-items: center; gap: 8px; font-family: var(--display); font-size: 24px; font-weight: 500; }
+.logo i { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+
+.top { display: flex; justify-content: space-between; align-items: center; padding-block: 24px; }
+.top .meta { font-family: var(--mono); font-size: 12px; color: var(--grey); }
+.intro { padding-block: 40px 24px; max-width: 680px; }
+h1 { font-family: var(--display); font-weight: 500; font-size: clamp(34px, 5.5vw, 54px); line-height: 1.05; margin: 0 0 14px; text-wrap: balance; }
+h1 em { color: var(--red); }
+.lede { color: var(--grey); font-size: 17px; margin: 0; }
+
+/* sections: label floats above, no grid lines */
+.s { padding-block: 56px 8px; display: grid; gap: 22px; }
+.label { display: flex; align-items: baseline; gap: 12px; }
+.label span { font-family: var(--mono); font-size: 12px; color: var(--paper); background: var(--red); border-radius: 999px; padding: 2px 10px; }
+.label h2 { font-family: var(--display); font-weight: 500; font-size: 30px; margin: 0; }
+.s > p { margin: 0; color: var(--grey); max-width: 62ch; }
+
+/* look */
+.dots { display: flex; flex-wrap: wrap; gap: 28px; }
+.dot { display: grid; justify-items: center; gap: 6px; font-size: 13px; }
+.dot i { width: 76px; height: 76px; border-radius: 50%; display: block; }
+.dot code { font-family: var(--mono); font-size: 11px; color: var(--grey); }
+.fonts { display: grid; gap: 6px; }
+.fonts div { display: flex; gap: 18px; align-items: baseline; flex-wrap: wrap; }
+.fonts span.k { font-family: var(--mono); font-size: 12px; color: var(--grey); width: 110px; }
+.ideas { display: flex; flex-wrap: wrap; gap: 10px; }
+.ideas span { background: var(--red-50); color: var(--ink); border-radius: 999px; padding: 8px 16px; font-size: 14px; }
+
+/* mockup sheet: rounded, soft shadow, no border */
+.sheet { border-radius: 28px; background: var(--paper); box-shadow: 0 1px 2px rgba(17,17,17,.04), 0 12px 40px rgba(17,17,17,.08); overflow: hidden; }
+.sheet .scroll { overflow-x: auto; }
+.screen { min-width: 700px; position: relative; }
+.url { font-family: var(--mono); font-size: 11px; color: var(--grey); padding: 14px 28px 0; }
+.nav { display: flex; justify-content: space-between; align-items: center; padding: 14px 40px; position: relative; z-index: 1; }
+.nav .links { display: flex; gap: 22px; align-items: center; font-size: 14px; color: var(--grey); }
+.btn { font: 500 14px/1 var(--ui); padding: 12px 20px; border-radius: 999px; border: 0; background: var(--soft); color: var(--ink); cursor: pointer; }
+.btn.red { background: var(--red); color: var(--paper); }
+.btn.white { background: var(--paper); color: var(--red); }
+.ok { color: var(--red); font-size: 13px; white-space: nowrap; }
+.ok::before { content: "✓ "; }
+.tx { font-family: var(--mono); font-size: 12px; color: var(--grey); text-decoration: underline; text-decoration-color: var(--red-100); text-underline-offset: 4px; white-space: nowrap; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.price { font-family: var(--mono); background: var(--red-50); color: var(--red); border-radius: 999px; padding: 4px 12px; font-size: 13px; white-space: nowrap; }
+.muted { color: var(--grey); }
+.example { font-family: var(--mono); font-size: 11px; color: var(--grey); text-align: center; padding: 10px; }
+
+/* landing */
+.hero { position: relative; display: grid; grid-template-columns: 1.1fr .9fr; gap: 24px; align-items: center; padding: 30px 40px 60px; }
+.hero .blob { position: absolute; right: -60px; top: -90px; width: 520px; height: 480px; z-index: 0; }
+.hero > div, .hero > svg.page { position: relative; z-index: 1; }
+.hero h3 { font-family: var(--display); font-weight: 500; font-size: 50px; line-height: 1.04; margin: 0 0 16px; }
+.hero h3 em { color: var(--red); }
+.hero p { color: var(--grey); font-size: 17px; margin: 0 0 26px; max-width: 38ch; }
+.hero .ctas { display: flex; gap: 10px; }
+.hero svg.page { transform: rotate(-4deg); filter: drop-shadow(0 14px 30px rgba(17,17,17,.12)); }
+.how { display: flex; justify-content: space-between; gap: 32px; padding: 24px 56px 56px; }
+.how div { max-width: 190px; }
+.how div:nth-child(2) { margin-top: 36px; }
+.how div:nth-child(3) { margin-top: 72px; }
+.how .n { width: 34px; height: 34px; border-radius: 50%; background: var(--red); color: var(--paper); display: grid; place-items: center; font-family: var(--mono); font-size: 13px; }
+.how b { display: block; font-family: var(--display); font-size: 22px; font-weight: 500; margin: 12px 0 2px; }
+.how p { color: var(--grey); font-size: 14px; margin: 0; }
+.cta { margin: 0 40px; background: var(--red); color: var(--paper); border-radius: 48px; padding: 40px 48px; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
+.cta b { font-family: var(--display); font-size: 30px; font-weight: 500; line-height: 1.15; }
+.cta code { font-family: var(--mono); font-size: 13px; background: rgba(17,17,17,.88); color: var(--on-dark); padding: 12px 18px; border-radius: 999px; }
+.feed { padding: 56px 40px 40px; }
+.feed h4, .h4 { font-family: var(--display); font-size: 26px; font-weight: 500; margin: 0 0 16px; }
+.line { display: flex; align-items: baseline; gap: 14px; padding: 8px 0; font-size: 15px; flex-wrap: wrap; }
+.line::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--red-100); flex: none; transform: translateY(-2px); }
+.line.new::before { background: var(--red); box-shadow: 0 0 0 6px var(--red-50); }
+.line .grow { flex: 1; min-width: 0; }
+.foot { padding: 28px 40px 34px; color: var(--grey); font-size: 13px; }
+
+/* articles */
+.page { padding: 16px 40px 48px; }
+.list { display: grid; gap: 26px; }
+.item { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; }
+.item b { font-family: var(--display); font-size: 24px; font-weight: 500; display: block; }
+.article { display: grid; grid-template-columns: minmax(0,1fr) 190px; gap: 48px; padding: 16px 40px 56px; }
+.article h3 { font-family: var(--display); font-weight: 500; font-size: 40px; line-height: 1.08; margin: 0 0 8px; }
+.article .body p { font-family: var(--display); font-size: 19px; line-height: 1.65; margin: 22px 0 0; }
+.note { position: relative; padding-left: 22px; display: grid; gap: 18px; align-content: start; font-size: 14px; }
+.note svg { position: absolute; left: 0; top: 0; height: 100%; width: 10px; }
+.note small { display: block; font-family: var(--mono); font-size: 11px; color: var(--grey); }
+
+/* dashboards */
+.total { position: relative; display: inline-block; padding: 26px 46px 28px 30px; margin-bottom: 30px; }
+.total svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.total > div { position: relative; z-index: 1; }
+.total small { font-size: 13px; color: var(--grey); display: block; }
+.total b { font-family: var(--display); font-size: 52px; font-weight: 500; color: var(--red); line-height: 1; }
+.total b span { font-family: var(--mono); font-size: 16px; color: var(--grey); }
+.earn { display: grid; gap: 22px; }
+.earn .art { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.earn .art b { font-family: var(--display); font-size: 22px; font-weight: 500; }
+.earn .art .meta { display: flex; gap: 18px; align-items: baseline; font-size: 14px; color: var(--grey); }
+.earn .art .meta strong { font-family: var(--mono); color: var(--red); font-weight: 500; font-size: 15px; }
+.pays { background: var(--red-50); border-radius: 24px; padding: 14px 22px; display: grid; gap: 2px; margin-top: -8px; }
+.pays .line { font-size: 13px; padding: 6px 0; }
+
+/* build */
+.flow { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.flow span.step { background: var(--red-50); border-radius: 999px; padding: 10px 18px; font-size: 14px; }
+.flow span.step b { color: var(--red); font-family: var(--mono); font-weight: 500; margin-right: 8px; }
+.flow i { color: var(--red-100); font-style: normal; }
+.files { font-family: var(--mono); font-size: 13px; line-height: 1.9; background: var(--soft); border-radius: 24px; padding: 18px 24px; overflow-x: auto; white-space: pre; margin: 0; }
+
+@media (max-width: 720px) {
+  .how { flex-direction: column; }
+  .how div:nth-child(n) { margin-top: 0; }
+}
+</style>
+
+<div class="wrap">
+  <header class="top"><span class="logo"><i></i>Margin</span><span class="meta">Frontend plan · v4</span></header>
+
+  <div class="intro">
+    <h1>Free, soft and open. <em>Red</em> where the money is.</h1>
+    <p class="lede">No boxes or grid lines. White space, round shapes and soft red blobs. Five pages, each showing only what its reader needs.</p>
+  </div>
+
+  <section class="s">
+    <div class="label"><span>01</span><h2>The look</h2></div>
+    <div class="dots">
+      <div class="dot"><i style="background:var(--paper);box-shadow:inset 0 0 0 1px #E7E4E2"></i>Paper<code>#FFFFFF</code></div>
+      <div class="dot"><i style="background:var(--red-50)"></i>Soft red<code>#FCEFED</code></div>
+      <div class="dot"><i style="background:var(--red-100)"></i>Blush<code>#F7DAD5</code></div>
+      <div class="dot"><i style="background:var(--red)"></i>Red<code>#D23A2A</code></div>
+      <div class="dot"><i style="background:var(--ink)"></i>Ink<code>#111111</code></div>
+    </div>
+    <div class="fonts">
+      <div><span class="k">Titles</span><b style="font-family:var(--display);font-size:30px;font-weight:500">State of AI Safety 2026</b></div>
+      <div><span class="k">Interface</span><span>Publish · Earnings · Purchases</span></div>
+      <div><span class="k">Money, IDs</span><span class="mono">0.05 CCD · Agent #142 · a3f9…c21e</span></div>
+    </div>
+    <div class="ideas">
+      <span>No boxes, no borders</span><span>Space instead of lines</span><span>Round pills and dots</span><span>Soft red blobs behind money</span><span>One bold red shape per page</span>
+    </div>
+  </section>
+
+  <section class="s">
+    <div class="label"><span>02</span><h2>Landing</h2></div>
+    <div class="sheet"><div class="scroll"><div class="screen">
+      <div class="url">/</div>
+      <div class="nav"><span class="logo"><i></i>Margin</span><div class="links"><span>Articles</span><button class="btn" type="button">Connect wallet</button></div></div>
+      <div class="hero">
+        <svg class="blob" viewBox="0 0 520 480" aria-hidden="true"><path fill="#FCEFED" d="M318 34c86 18 168 84 186 170 19 88-30 178-108 226-79 49-186 56-268 16C46 406-6 318 2 236 10 150 74 74 152 42c52-21 110-19 166-8z"/></svg>
+        <div>
+          <h3>AI reads the web.<br>Now it <em>pays the people</em> who write it.</h3>
+          <p>Verified human authors. Verified AI agents. Every read paid straight to the author.</p>
+          <div class="ctas"><button class="btn red" type="button">Publish as an author</button><button class="btn" type="button">Connect an agent</button></div>
+        </div>
+        <svg class="page" viewBox="0 0 300 250" width="100%" role="img" aria-label="An article page with its payment noted in the margin">
+          <rect x="0" y="0" width="300" height="250" rx="22" fill="#FFFFFF"/>
+          <rect x="24" y="28" width="128" height="11" rx="5.5" fill="#111111"/><rect x="24" y="45" width="88" height="11" rx="5.5" fill="#111111"/>
+          <g fill="#F1EEEC"><rect x="24" y="78" width="148" height="6" rx="3"/><rect x="24" y="92" width="140" height="6" rx="3"/><rect x="24" y="106" width="148" height="6" rx="3"/><rect x="24" y="120" width="106" height="6" rx="3"/><rect x="24" y="142" width="148" height="6" rx="3"/><rect x="24" y="156" width="132" height="6" rx="3"/><rect x="24" y="170" width="144" height="6" rx="3"/><rect x="24" y="184" width="92" height="6" rx="3"/></g>
+          <path d="M193 26 C 189 80, 197 140, 192 222" stroke="#D23A2A" stroke-width="2" fill="none" stroke-linecap="round"/>
+          <g font-family="JetBrains Mono, monospace" font-size="10">
+            <text x="206" y="44" fill="#6B6966">paid</text><text x="206" y="59" fill="#D23A2A">0.05 CCD</text>
+            <text x="206" y="92" fill="#6B6966">by</text><text x="206" y="107" fill="#111111">✓ Agent #142</text>
+            <text x="206" y="140" fill="#6B6966">to</text><text x="206" y="155" fill="#111111">✓ Author #7</text>
+            <text x="206" y="188" fill="#6B6966">tx</text><text x="206" y="203" fill="#111111">a3f9…c21e</text>
+          </g>
+        </svg>
+      </div>
+      <div class="how">
+        <div><span class="n">1</span><b>Author publishes</b><p>Verified once with Concordium ID.</p></div>
+        <div><span class="n">2</span><b>Agent is checked</b><p>Must carry the Verified by Concordium badge.</p></div>
+        <div><span class="n">3</span><b>Author gets paid</b><p>x402, straight to their wallet.</p></div>
+      </div>
+      <div class="cta">
+        <b>Get paid when<br>AI reads you.</b>
+        <code>claude mcp add margin -- npx -y margin402-mcp</code>
+      </div>
+      <div class="feed">
+        <h4>Live sales</h4>
+        <div class="line new"><span class="grow"><b>Agent #142</b> bought <i>State of AI Safety 2026</i></span><span class="price">0.05</span><span class="tx">a3f9…c21e</span></div>
+        <div class="line"><span class="grow"><b>Agent #88</b> bought <i>Agent Alignment Notes</i></span><span class="price">0.08</span><span class="tx">7be0…19ad</span></div>
+      </div>
+      <div class="foot">Margin · built on Concordium testnet</div>
+    </div></div></div>
+    <div class="example">Example data</div>
+  </section>
+
+  <section class="s">
+    <div class="label"><span>03</span><h2>Articles</h2></div>
+    <div class="sheet"><div class="scroll"><div class="screen">
+      <div class="url">/articles</div>
+      <div class="nav"><span class="logo"><i></i>Margin</span><div class="links"><span style="color:var(--ink)">Articles</span><span>Dashboard</span></div></div>
+      <div class="page list">
+        <div class="item"><div><b>State of AI Safety 2026</b><span class="ok">Author #7</span></div><span class="price">0.05</span></div>
+        <div class="item"><div><b>Agent Alignment Notes</b><span class="ok">Author #3</span></div><span class="price">0.08</span></div>
+        <div class="item"><div><b>Why Verified Agents Matter</b><span class="ok">Author #7</span></div><span class="price">0.04</span></div>
+      </div>
+    </div></div></div>
+    <div class="sheet"><div class="scroll"><div class="screen">
+      <div class="url">/articles/42</div>
+      <div class="nav"><span class="logo"><i></i>Margin</span><div class="links"><span>Articles</span><span>Dashboard</span></div></div>
+      <div class="article">
+        <div class="body">
+          <h3>State of AI Safety 2026</h3>
+          <span class="ok">Author #7 · verified human</span>
+          <p>Agents now read more of the web than people do. Most never send a reader back, and the people who wrote what they read are never paid…</p>
+        </div>
+        <aside class="note">
+          <svg viewBox="0 0 10 200" preserveAspectRatio="none" aria-hidden="true"><path d="M5 2 C 2 60, 8 130, 5 198" stroke="#D23A2A" stroke-width="2" fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+          <div><small>price</small><span class="mono" style="color:var(--red)">0.05 CCD</span></div>
+          <div><small>licence</small>Summarise only</div>
+          <div><small>to buy</small><span class="mono" style="font-size:12px">"Buy article 42 on Margin"</span></div>
+        </aside>
+      </div>
+    </div></div></div>
+    <div class="example">Example data. Previews only; full text goes to verified agents that pay.</div>
+  </section>
+
+  <section class="s">
+    <div class="label"><span>04</span><h2>Author dashboard</h2></div>
+    <div class="sheet"><div class="scroll"><div class="screen">
+      <div class="url">/author</div>
+      <div class="nav"><span class="logo"><i></i>Margin</span><div class="links"><span>Articles</span><span class="ok">Author #7</span></div></div>
+      <div class="page">
+        <div class="total">
+          <svg viewBox="0 0 300 130" preserveAspectRatio="none" aria-hidden="true"><path fill="#FCEFED" d="M24 14C80-2 210 0 272 18c30 9 30 70 18 92-14 24-90 22-150 20C78 128 14 124 4 92-6 58 0 22 24 14z"/></svg>
+          <div><small>Total earned</small><b>0.31 <span>CCD</span></b></div>
+        </div>
+        <div class="earn">
+          <div class="art"><b>State of AI Safety 2026</b><span class="meta"><span>0.05 each</span><span>3 sales</span><strong>0.15 earned</strong></span></div>
+          <div class="pays">
+            <div class="line"><span class="grow ok">Agent #142</span><span class="mono">0.05</span><span class="tx">a3f9…c21e</span><span class="muted">05 Dec 14:02</span></div>
+            <div class="line"><span class="grow ok">Agent #88</span><span class="mono">0.05</span><span class="tx">7be0…19ad</span><span class="muted">04 Dec 09:41</span></div>
+            <div class="line"><span class="grow ok">Agent #301</span><span class="mono">0.05</span><span class="tx">0c4d…88f2</span><span class="muted">03 Dec 18:15</span></div>
+          </div>
+          <div class="art"><b>Agent Alignment Notes</b><span class="meta"><span>0.08 each</span><span>2 sales</span><strong>0.16 earned</strong></span></div>
+        </div>
+      </div>
+    </div></div></div>
+    <div class="example">Example data. Tap an article to open its payments.</div>
+  </section>
+
+  <section class="s">
+    <div class="label"><span>05</span><h2>Agent dashboard</h2></div>
+    <div class="sheet"><div class="scroll"><div class="screen">
+      <div class="url">/agent/142</div>
+      <div class="nav"><span class="logo"><i></i>Margin</span><div class="links"><span>Articles</span><span class="ok">Agent #142</span></div></div>
+      <div class="page">
+        <div class="total">
+          <svg viewBox="0 0 300 130" preserveAspectRatio="none" aria-hidden="true"><path fill="#FCEFED" d="M20 18C70 0 220 4 276 22c26 9 26 64 14 88-14 22-96 20-156 18C76 126 10 120 4 90-4 56 0 26 20 18z"/></svg>
+          <div><small>Total spent</small><b>0.13 <span>CCD</span></b></div>
+        </div>
+        <div class="earn">
+          <div class="line"><span class="grow"><b style="font-family:var(--display);font-size:20px;font-weight:500">State of AI Safety 2026</b> <span class="ok">Author #7</span></span><span class="price">0.05</span><span class="tx">a3f9…c21e</span></div>
+          <div class="line"><span class="grow"><b style="font-family:var(--display);font-size:20px;font-weight:500">Agent Alignment Notes</b> <span class="ok">Author #3</span></span><span class="price">0.08</span><span class="tx">51aa…e07b</span></div>
+        </div>
+      </div>
+    </div></div></div>
+    <div class="example">Example data. The same transaction appears on the author's side.</div>
+  </section>
+
+  <section class="s">
+    <div class="label"><span>06</span><h2>Build plan</h2></div>
+    <p>Next.js + Tailwind. Rounded everything, no borders in the theme.</p>
+    <div class="flow">
+      <span class="step"><b>1</b>Theme and fonts</span><i>→</i>
+      <span class="step"><b>2</b>Five pages with example data</span><i>→</i>
+      <span class="step"><b>3</b>Connect real data</span><i>→</i>
+      <span class="step"><b>4</b>Check on a phone</span>
+    </div>
+    <pre class="files">packages/web/app/
+  page.tsx                 landing
+  articles/page.tsx        articles
+  articles/[id]/page.tsx   article
+  author/page.tsx          author dashboard
+  agent/[id]/page.tsx      agent dashboard</pre>
+  </section>
+</div>
