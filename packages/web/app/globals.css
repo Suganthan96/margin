@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/* Only Margin's colours exist in this app. */
+@theme {
+  --color-*: initial;
+  --color-paper: #ffffff;
+  --color-ink: #111111;
+  --color-red: #d23a2a;
+  --color-red-50: #fcefed;
+  --color-red-100: #f7dad5;
+  --color-red-700: #a32b1e;
+  --color-grey: #6b6966;
+  --color-soft: #f6f4f3;
+  --color-line: #f1eeec;
+}
+
+@theme inline {
+  --font-display: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, Menlo, Consolas, monospace;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-red);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sale-new {
+    animation: sale-glow 2.4s ease-out 1;
+  }
+  @keyframes sale-glow {
+    from {
+      background: var(--color-red-50);
+    }
+    to {
+      background: transparent;
+    }
+  }
+}
