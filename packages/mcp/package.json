@@ -1,27 +1,44 @@
 {
   "name": "margin402-mcp",
   "version": "0.1.0",
-  "description": "Margin MCP server: let Claude find, buy and publish articles on Margin, paid with x402 on Concordium.",
+  "description": "MCP server for Margin: Claude buys articles from verified human authors with x402 on Concordium, and verified authors publish them. Agent registration and fees handled for you.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "x402",
+    "concordium",
+    "agent-registry",
+    "erc-8004",
+    "ai-agents",
+    "micropayments"
+  ],
+  "homepage": "https://margin-eight-wheat.vercel.app",
+  "bugs": {
+    "url": "https://github.com/Suganthan96/margin/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Suganthan96/margin.git",
+    "directory": "packages/mcp"
+  },
   "license": "MIT",
   "type": "module",
   "bin": {
     "margin402-mcp": "dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "rm -rf dist && tsc",
     "dev": "tsx src/cli.ts",
-    "typecheck": "tsc --noEmit"
-  },
-  "devDependencies": {
-    "@types/node": "^24.19.4",
-    "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
     "@concordium/web-sdk": "^12.1.0",
@@ -30,5 +47,10 @@
     "@x402/concordium": "^2.32.0",
     "@x402/core": "^2.32.0",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
   }
 }
