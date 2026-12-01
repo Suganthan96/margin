@@ -39,7 +39,7 @@ export default async function AuthorPage({ searchParams }: Props) {
           <p className="text-sm text-grey">Author dashboard</p>
           <h1 className="mt-1 font-display text-5xl font-medium tracking-tight">{author.name}</h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-grey">
-            <Verified>verified human</Verified>
+            {author.verified ? <Verified>verified human</Verified> : <span>identity not yet verified</span>}
             <span className="font-mono">{shortWallet(author.wallet)}</span>
             <span>joined {day(author.joinedAt)}</span>
           </p>

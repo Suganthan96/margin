@@ -16,6 +16,8 @@ export interface Agent {
   wallet: string;
   /** Carries the Verified by Concordium badge */
   badge: boolean;
+  /** The badge string (CIS-2 token address of the agent NFT), when known */
+  badgeAddress?: string | null;
   /** The human behind the agent verified with Concordium ID */
   ownerVerified: boolean;
   registeredAt: string;

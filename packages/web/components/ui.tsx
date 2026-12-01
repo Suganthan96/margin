@@ -31,6 +31,16 @@ export function Verified({ children }: { children: ReactNode }) {
   return <span className="whitespace-nowrap text-sm text-red">✓ {children}</span>;
 }
 
+/** An author's name, marked verified only once they've proven it with Concordium ID. */
+export function AuthorName({ author, suffix }: { author: { name: string; verified: boolean }; suffix?: string }) {
+  if (author.verified) return <Verified>{author.name}{suffix ? ` · ${suffix}` : ""}</Verified>;
+  return (
+    <span className="whitespace-nowrap text-sm">
+      {author.name} <span className="text-grey">· identity not yet verified</span>
+    </span>
+  );
+}
+
 export function Price({ amount, className = "" }: { amount: number; className?: string }) {
   return (
     <span className={`whitespace-nowrap rounded-full bg-red-50 px-3 py-1 font-mono text-sm text-red tabular-nums ${className}`}>

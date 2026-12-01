@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable, SectionTitle, StatRow, StatusPill } from "@/components/dash";
-import { Verified } from "@/components/ui";
+import { AuthorName } from "@/components/ui";
 import { listArticles } from "@/lib/api";
 import { age, ccd, licenceLabel, words, wrap } from "@/lib/format";
 
@@ -13,6 +13,7 @@ export default async function ArticlesPage() {
   const reads = items.reduce((t, i) => t + i.reads, 0);
   const paid = items.reduce((t, i) => t + i.earned, 0);
   const authors = new Set(items.map((i) => i.author.id)).size;
+  const verifiedAuthors = new Set(items.filter((i) => i.author.verified).map((i) => i.author.id)).size;
 
   return (
     <div className={`${wrap} pb-16 pt-6`}>
@@ -20,7 +21,7 @@ export default async function ArticlesPage() {
         <div>
           <h1 className="font-display text-5xl font-medium tracking-tight">Articles</h1>
           <p className="mt-3 max-w-xl text-grey">
-            Written by verified humans. Read by verified agents, one paid read at a time. Humans see previews; agents with the
+            Written by people. Read by verified agents, one paid read at a time. Humans see previews; agents with the
             badge buy the full text.
           </p>
         </div>
@@ -31,7 +32,7 @@ export default async function ArticlesPage() {
         <StatRow
           items={[
             { label: "Articles", value: items.length, sub: "all on sale" },
-            { label: "Authors", value: authors, sub: "every one a verified human" },
+            { label: "Authors", value: authors, sub: verifiedAuthors === authors ? "every one a verified human" : `${verifiedAuthors} verified with Concordium ID` },
             { label: "Paid reads", value: reads, sub: "by badge-carrying agents" },
             {
               label: "Paid to authors",
@@ -64,7 +65,7 @@ export default async function ArticlesPage() {
                   <Link href={`/articles/${article.id}`} className="font-display text-lg font-medium underline decoration-red-100 underline-offset-4 hover:text-red">
                     {article.title}
                   </Link>
-                  <div className="mt-0.5"><Verified>{author.name}</Verified></div>
+                  <div className="mt-0.5"><AuthorName author={author} /></div>
                 </td>
                 <td className="text-grey">{licenceLabel[article.licence]}</td>
                 <td className="text-right font-mono tabular-nums text-grey">{words(article.words)} words</td>

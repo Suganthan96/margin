@@ -122,4 +122,5 @@ export async function getAgentDashboard(id: number): Promise<AgentDashboard | nu
   };
 }
 
-export const DEMO_AUTHOR_ID = ex.DEMO_AUTHOR_ID;
+/** Whose dashboard /author shows until wallet login exists. */
+export const DEMO_AUTHOR_ID = usingExampleData ? ex.DEMO_AUTHOR_ID : Number(process.env.MARGIN_AUTHOR_ID ?? 1);

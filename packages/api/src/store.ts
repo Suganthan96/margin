@@ -27,6 +27,7 @@ const agent = (r: Row) => ({
   description: r.description as string,
   wallet: r.wallet as string,
   badge: Boolean(r.badge_valid),
+  badgeAddress: (r.badge as string | null) ?? null,
   ownerVerified: Boolean(r.owner_verified),
   registeredAt: r.registered_at as string,
   maxPerArticle: r.max_per_article as number,

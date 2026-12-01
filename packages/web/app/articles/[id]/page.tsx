@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyCommand } from "@/components/copy-command";
 import { DataTable, SectionTitle, StatRow } from "@/components/dash";
-import { MarginLine, TxLink, Verified } from "@/components/ui";
+import { AuthorName, MarginLine, TxLink, Verified } from "@/components/ui";
 import { getArticle } from "@/lib/api";
 import { age, ccd, day, licenceLabel, words, wrap } from "@/lib/format";
 
@@ -33,7 +33,7 @@ export default async function ArticlePage({ params }: Props) {
         <div className="min-w-0">
           <h1 className="font-display text-4xl font-medium leading-tight tracking-tight sm:text-5xl">{article.title}</h1>
           <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-grey">
-            <Verified>{author.name} · verified human</Verified>
+            <AuthorName author={author} suffix="verified human" />
             <span>{day(article.publishedAt)}</span>
             <span>{article.readMinutes} min · {words(article.words)} words</span>
           </p>

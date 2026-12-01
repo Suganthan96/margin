@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyCommand } from "@/components/copy-command";
 import { Breakdown, DataTable, Explain, Panel, SectionTitle, StatRow, StatusPill, Tabs } from "@/components/dash";
-import { TxLink, Verified } from "@/components/ui";
+import { AuthorName, TxLink, Verified } from "@/components/ui";
 import { getAgentDashboard } from "@/lib/api";
 import { age, ccd, day, licenceLabel, shortWallet, when, wrap } from "@/lib/format";
 
@@ -125,7 +125,7 @@ export default async function AgentPage({ params, searchParams }: Props) {
                         {article.title}
                       </Link>
                     </td>
-                    <td><Verified>{author.name}</Verified></td>
+                    <td><AuthorName author={author} /></td>
                     <td className="text-grey">{licenceLabel[article.licence]}</td>
                     <td className="text-right font-mono tabular-nums text-red">{ccd(sale.amount)}</td>
                     <td><TxLink hash={sale.txHash} /></td>
@@ -183,18 +183,37 @@ export default async function AgentPage({ params, searchParams }: Props) {
               <Field label="Name">{agent.name}</Field>
               <Field label="What it does">{agent.description}</Field>
               <Field label="Agent Registry ID"><span className="font-mono">#{agent.id}</span></Field>
-              <Field label="Badge">{agent.badge ? <Verified>Verified by Concordium</Verified> : "None"}</Field>
+              <Field label="Badge">
+                {agent.badge ? (
+                  <span>
+                    <Verified>Verified by Concordium</Verified>
+                    {agent.badgeAddress && (
+                      <a
+                        href={`https://agent-registry-mcp.concordium.com/v1/check-badge/${agent.badgeAddress}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-1 block font-mono text-sm underline decoration-red-100 underline-offset-4 hover:text-red"
+                      >
+                        {agent.badgeAddress} ↗
+                      </a>
+                    )}
+                  </span>
+                ) : (
+                  "None"
+                )}
+              </Field>
               <Field label="Owner">
-                {agent.ownerVerified ? <Verified>verified human, identity private</Verified> : "Not verified"}
+                {agent.ownerVerified ? <Verified>identity-backed Concordium account</Verified> : "Not verified"}
               </Field>
               <Field label="Wallet"><span className="break-all font-mono text-sm">{agent.wallet}</span></Field>
               <Field label="Registered">{day(agent.registeredAt)} · {age(agent.registeredAt)} ago</Field>
               <Field label="Standard">CIS-8004 Agent Registry · ERC-8004 Agent Card</Field>
             </dl>
             <Explain summary="What the badge proves">
-              The badge shows that a person verified with Concordium ID takes responsibility for this agent. Margin and the
-              authors never see who that person is. Their identity can only be revealed through Concordium&rsquo;s lawful
-              disclosure process if the agent is used for abuse.
+              The badge shows that this agent is registered in Concordium&rsquo;s Agent Registry, is active, and that its
+              published card is exactly the one anchored on chain. It is owned by a Concordium account, and every Concordium
+              account is created from a verified identity. Margin and the authors never see who that is; the identity can only
+              be revealed through Concordium&rsquo;s lawful disclosure process. Anyone can re-check the badge with the link above.
             </Explain>
           </Panel>
         </div>
