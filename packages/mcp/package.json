@@ -1,0 +1,34 @@
+{
+  "name": "margin402-mcp",
+  "version": "0.1.0",
+  "description": "Margin MCP server: let Claude find, buy and publish articles on Margin, paid with x402 on Concordium.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "margin402-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@concordium/web-sdk": "^12.1.0",
+    "@grpc/grpc-js": "^1.14.7",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@x402/concordium": "^2.32.0",
+    "@x402/core": "^2.32.0",
+    "zod": "^4.6.7"
+  }
+}
