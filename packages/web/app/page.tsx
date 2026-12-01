@@ -165,7 +165,8 @@ export default async function Home() {
               ))}
             </ul>
             <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href="/author" tone="red">See the author dashboard</ButtonLink>
+              <ButtonLink href="/author/verify" tone="red">Verify as an author</ButtonLink>
+              <ButtonLink href="/author">See the author dashboard</ButtonLink>
             </div>
           </div>
 

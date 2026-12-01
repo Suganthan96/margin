@@ -9,7 +9,7 @@ export function Tabs({ base, active, tabs }: { base: string; active: string; tab
       {tabs.map((t) => (
         <Link
           key={t.key}
-          href={`${base}?tab=${t.key}`}
+          href={`${base}${base.includes("?") ? "&" : "?"}tab=${t.key}`}
           aria-current={active === t.key ? "page" : undefined}
           scroll={false}
           className={`rounded-full px-4 py-2 text-sm transition-colors ${

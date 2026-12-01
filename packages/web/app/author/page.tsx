@@ -17,13 +17,14 @@ const TABS = [
   { key: "activity", label: "Activity" },
 ];
 
-type Props = { searchParams: Promise<{ tab?: string }> };
+type Props = { searchParams: Promise<{ tab?: string; id?: string }> };
 
 export default async function AuthorPage({ searchParams }: Props) {
-  const requested = (await searchParams).tab;
+  const sp = await searchParams;
+  const requested = sp.tab;
+  const authorId = Number(sp.id) > 0 ? Number(sp.id) : DEMO_AUTHOR_ID;
   const tab = TABS.some((t) => t.key === requested) ? requested! : "earnings";
-  // Until wallet login exists, this shows the demo author.
-  const data = await getAuthorDashboard(DEMO_AUTHOR_ID);
+  const data = await getAuthorDashboard(authorId);
   if (!data) notFound();
   const { author, total, articles, buyers, activity } = data;
 
@@ -39,7 +40,16 @@ export default async function AuthorPage({ searchParams }: Props) {
           <p className="text-sm text-grey">Author dashboard</p>
           <h1 className="mt-1 font-display text-5xl font-medium tracking-tight">{author.name}</h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-grey">
-            {author.verified ? <Verified>verified human</Verified> : <span>identity not yet verified</span>}
+            {author.verified ? (
+              <Verified>verified human</Verified>
+            ) : (
+              <span>
+                identity not yet verified ·{" "}
+                <Link href="/author/verify" className="text-red underline decoration-red-100 underline-offset-4">
+                  verify with Concordium
+                </Link>
+              </span>
+            )}
             <span className="font-mono">{shortWallet(author.wallet)}</span>
             <span>joined {day(author.joinedAt)}</span>
           </p>
@@ -48,7 +58,7 @@ export default async function AuthorPage({ searchParams }: Props) {
       </div>
 
       <div className="mt-8">
-        <Tabs base="/author" active={tab} tabs={TABS} />
+        <Tabs base={authorId === DEMO_AUTHOR_ID ? "/author" : `/author?id=${authorId}`} active={tab} tabs={TABS} />
       </div>
 
       {/* Stats */}

@@ -12,3 +12,4 @@ dist/
 .DS_Store
 packages/api/data/
 *.tsbuildinfo
+.vercel
