@@ -16,6 +16,10 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@concordium/web-sdk": "^12.1.0",
+    "@grpc/grpc-js": "^1.14.7",
+    "@x402/concordium": "^2.32.0",
+    "@x402/core": "^2.32.0",
     "cors": "^2.8.6",
     "express": "^5.3.0"
   }

@@ -1,5 +1,11 @@
+import { createHash } from "node:crypto";
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
+import { decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymentResponseHeader } from "@x402/core/http";
+import { AgentRejected, verifyAgent } from "./agents.ts";
+import { isAddress, signedByAccount } from "./concordium.ts";
+import { EXPLORER_TX, facilitator, payerOf, requirementsFor, verifyAndSettle } from "./payments.ts";
+import { db } from "./db.ts";
 import * as store from "./store.ts";
 
 const app = express();
@@ -13,11 +19,63 @@ const id = (req: Request) => {
 const notFound = (res: Response, what: string) => res.status(404).json({ error: "not_found", message: `${what} not found` });
 const bad = (res: Response, message: string) => res.status(400).json({ error: "bad_request", message });
 
-// Concordium account addresses are base58, 50 characters, starting with 3 or 4.
-const isAddress = (s: unknown): s is string => typeof s === "string" && /^[34][1-9A-HJ-NP-Za-km-z]{49}$/.test(s);
+/** Where this API is reachable from the internet; agent cards must be fetchable by anyone. */
+const publicUrl = (process.env.MARGIN_PUBLIC_URL ?? `http://localhost:${Number(process.env.PORT) || 4000}`).replace(/\/$/, "");
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, network: "concordium-testnet" });
+  res.json({ ok: true, network: "concordium-testnet", publicUrl, payments: Boolean(facilitator) });
+});
+
+// ---------- Agent Cards (hosted for buyer agents) ----------
+
+/** The exact text a card owner signs to upload a card. */
+export const cardUploadMessage = (path: string, sha: string) => `margin-agent-card:${path}:${sha}`;
+
+app.post("/agent-cards", async (req, res, next) => {
+  try {
+    const { owner, version, card, signature } = req.body ?? {};
+    if (!isAddress(owner)) return bad(res, "owner must be a Concordium account address");
+    if (!Number.isInteger(version) || version < 1 || version > 99) return bad(res, "version must be 1–99");
+    if (typeof card !== "string" || card.length > 64_000) return bad(res, "card must be a JSON string under 64 KB");
+    try {
+      JSON.parse(card);
+    } catch {
+      return bad(res, "card is not valid JSON");
+    }
+    const path = `${owner}/card-${version}.json`;
+    const sha = createHash("sha256").update(card).digest("hex");
+
+    // Only the account's own key may publish under its address.
+    if (typeof signature !== "string" || !(await signedByAccount(owner, cardUploadMessage(path, sha), signature))) {
+      return res.status(403).json({ error: "forbidden", message: "signature is not from this account's key" });
+    }
+
+    const existing = db.prepare("SELECT sha256 FROM agent_cards WHERE path = ?").get(path) as { sha256: string } | undefined;
+    if (existing && existing.sha256 !== sha) {
+      return res.status(409).json({ error: "conflict", message: `${path} already holds a different card; use a new version` });
+    }
+    if (!existing) {
+      db.prepare("INSERT INTO agent_cards (path, owner, body, sha256, created_at) VALUES (?, ?, ?, ?, ?)").run(
+        path,
+        owner,
+        card,
+        sha,
+        new Date().toISOString(),
+      );
+    }
+    res.status(existing ? 200 : 201).json({ url: `${publicUrl}/agent-cards/${path}`, sha256: sha });
+  } catch (e) {
+    next(e);
+  }
+});
+
+app.get("/agent-cards/:owner/:file", (req, res) => {
+  const row = db.prepare("SELECT body FROM agent_cards WHERE path = ?").get(`${req.params.owner}/${req.params.file}`) as
+    | { body: string }
+    | undefined;
+  if (!row) return notFound(res, "card");
+  // Served byte-for-byte: verifiers hash exactly this body. Immutable, so it can be cached forever.
+  res.set("cache-control", "public, max-age=31536000, immutable").type("application/json").send(row.body);
 });
 
 // ---------- public reads (used by the website) ----------
@@ -54,17 +112,91 @@ app.get("/agents/:id/dashboard", (req, res) => {
 
 // ---------- full text: paid ----------
 
-app.get("/articles/:id/content", (req, res) => {
-  const n = id(req);
-  const art = n && store.getArticleBody(n);
-  if (!art) return notFound(res, "article");
-  // Next step: the badge check and x402 payment sit in front of this.
-  res.status(402).json({
-    error: "payment_required",
-    message: "Payments are not switched on yet.",
-    price: art.price,
-    payTo: store.getAuthor(art.authorId)!.wallet,
-  });
+/**
+ * The full article, for verified agents only, paid per read with x402.
+ *   1. The agent names itself:  X-Margin-Agent: <Agent Registry id>
+ *   2. Margin checks its Verified by Concordium badge.
+ *   3. Without payment → 402 + PAYMENT-REQUIRED (price, author's wallet as payTo, Margin as fee payer).
+ *   4. With PAYMENT-SIGNATURE → the payer must be the agent's own account; then verify, sponsor, settle.
+ *   5. 200 + the article + PAYMENT-RESPONSE (the on-chain transaction).
+ */
+app.get("/articles/:id/content", async (req, res, next) => {
+  try {
+    const n = id(req);
+    const art = n && store.getArticleBody(n);
+    if (!art) return notFound(res, "article");
+    const author = store.getAuthor(art.authorId)!;
+
+    const agentId = Number(req.get("x-margin-agent"));
+    if (!Number.isInteger(agentId) || agentId < 0) {
+      return res.status(401).json({
+        error: "agent_required",
+        message: "Full articles are sold to registered agents. Send X-Margin-Agent: <your Agent Registry id>.",
+      });
+    }
+    let agent;
+    try {
+      agent = await verifyAgent(agentId);
+    } catch (e) {
+      if (e instanceof AgentRejected) return res.status(403).json({ error: "agent_not_verified", message: e.message });
+      throw e;
+    }
+
+    const requirements = requirementsFor(art.price, author.wallet);
+    const paymentRequired = {
+      x402Version: 2,
+      resource: { url: `${publicUrl}/articles/${art.id}/content`, description: art.title, mimeType: "application/json" },
+      accepts: [requirements],
+    };
+
+    const header = req.get("payment-signature");
+    if (!header) {
+      res.set("PAYMENT-REQUIRED", encodePaymentRequiredHeader(paymentRequired as never));
+      return res.status(402).json({ ...paymentRequired, error: "payment_required" });
+    }
+
+    let payment;
+    try {
+      payment = decodePaymentSignatureHeader(header);
+    } catch {
+      return bad(res, "PAYMENT-SIGNATURE header is not a valid x402 payment");
+    }
+    // The money must come from the agent itself, not from some other wallet using its badge.
+    const payer = payerOf(payment);
+    if (!agent.payers.includes(payer)) {
+      return res.status(403).json({
+        error: "payer_not_agent",
+        message: `Payment is signed by ${payer}, but agent #${agent.id} pays from ${agent.payers.join(" or ")}.`,
+      });
+    }
+
+    const result = await verifyAndSettle(payment, requirements);
+    if (!result.ok) {
+      res.set("PAYMENT-REQUIRED", encodePaymentRequiredHeader({ ...paymentRequired, error: result.reason } as never));
+      return res.status(402).json({ ...paymentRequired, error: result.reason });
+    }
+    const txHash = result.settled.transaction;
+
+    store.upsertAgent({
+      id: agent.id,
+      badge: agent.badge,
+      name: agent.name,
+      description: agent.description,
+      wallet: payer,
+      badgeValid: true,
+      ownerVerified: true, // every Concordium account is created from a verified identity
+    });
+    store.recordSale({ articleId: art.id, agentId: agent.id, amount: art.price, txHash });
+
+    res.set("PAYMENT-RESPONSE", encodePaymentResponseHeader(result.settled));
+    res.json({
+      article: { id: art.id, title: art.title, licence: art.licence, words: art.words, body: art.body },
+      author: { id: author.id, name: author.name, wallet: author.wallet },
+      payment: { amount: art.price, asset: "CCD", txHash, explorer: `${EXPLORER_TX}${txHash}`, feePaidBy: "Margin" },
+    });
+  } catch (e) {
+    next(e);
+  }
 });
 
 // ---------- publishing (used by the MCP package) ----------

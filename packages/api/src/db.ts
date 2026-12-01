@@ -56,3 +56,14 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS sales_by_author  ON sales(author_id);
   CREATE INDEX IF NOT EXISTS sales_by_agent   ON sales(agent_id);
 `);
+
+db.exec(`
+  -- Agent Cards hosted for buyer agents. Immutable: a path is written once.
+  CREATE TABLE IF NOT EXISTS agent_cards (
+    path        TEXT PRIMARY KEY,             -- <owner>/card-<n>.json
+    owner       TEXT NOT NULL,
+    body        TEXT NOT NULL,                -- exact bytes that were hashed
+    sha256      TEXT NOT NULL,
+    created_at  TEXT NOT NULL
+  );
+`);
