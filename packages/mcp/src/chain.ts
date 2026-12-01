@@ -9,10 +9,13 @@ import {
   Energy,
   Parameter,
   ReceiveName,
+  SequenceNumber,
   Transaction,
+  TransactionExpiry,
   TransactionHash,
   buildBasicAccountSigner,
 } from "@concordium/web-sdk";
+import { config } from "./config.js";
 import type { Payload } from "./registry.js";
 import { client, type Wallet } from "./wallet.js";
 
@@ -48,12 +51,12 @@ export async function simulate(wallet: Wallet, p: Payload) {
   }
 }
 
-export async function sendUpdate(wallet: Wallet, p: Payload) {
-  await simulate(wallet, p);
-  const c = client();
-  const sender = AccountAddress.fromBase58(wallet.address);
-  const { nonce } = await c.getNextAccountNonce(sender);
-  const tx = Transaction.updateContract(
+/** bigint → number where safe, the JSON form Concordium's parser accepts. */
+const jsonSafe = (_k: string, v: unknown) =>
+  typeof v === "bigint" ? (v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v.toString()) : v;
+
+const contractCall = (p: Payload) =>
+  Transaction.updateContract(
     {
       amount: CcdAmount.zero(),
       address: ContractAddress.create(p.contract_address.index, p.contract_address.subindex),
@@ -61,19 +64,62 @@ export async function sendUpdate(wallet: Wallet, p: Payload) {
       message: Parameter.fromHexString(p.parameter_hex),
     },
     Energy.create(p.suggested_energy),
-  )
-    .addMetadata({ sender, nonce })
+  );
+
+/** Asks Margin to pay the fee. Returns null (with the reason) when Margin won't, so the caller can pay itself. */
+async function viaSponsor(wallet: Wallet, p: Payload, sender: AccountAddress.Type, nonce: SequenceNumber.Type) {
+  const health = await fetch(`${config.apiUrl}/health`).then((r) => r.json()).catch(() => null);
+  if (!health?.sponsor) return { hash: null, why: "Margin's sponsor is offline" };
+  const tx = contractCall(p)
+    .addMetadata({ sender, nonce, expiry: TransactionExpiry.fromEpochSeconds(Math.floor(Date.now() / 1000) + 600) })
+    .addSponsor(AccountAddress.fromBase58(health.sponsor))
     .build();
-  const signed = await Transaction.signAndFinalize(tx, buildBasicAccountSigner(wallet.privateKey));
-  const hash = await c.sendTransaction(signed);
-  const outcome = await c.waitForTransactionFinalization(hash, 180_000);
+  const signed = await Transaction.sign(tx, buildBasicAccountSigner(wallet.privateKey));
+  const res = await fetch(`${config.apiUrl}/sponsor/registry`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ transaction: JSON.parse(JSON.stringify(Transaction.toJSON(signed), jsonSafe)) }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) return { hash: null, why: body.message ?? `Margin answered ${res.status}` };
+  return { hash: TransactionHash.fromHexString(body.txHash), why: null };
+}
+
+/**
+ * Sends an Agent Registry call. Margin pays the fee when it agrees to; otherwise the wallet pays.
+ * `sponsored` says which happened.
+ */
+export async function sendUpdate(wallet: Wallet, p: Payload) {
+  await simulate(wallet, p);
+  const c = client();
+  const sender = AccountAddress.fromBase58(wallet.address);
+  const { nonce } = await c.getNextAccountNonce(sender);
+
+  let { hash, why } = await viaSponsor(wallet, p, sender, nonce).catch((e) => ({ hash: null, why: (e as Error).message }));
+  const sponsored = hash !== null;
+  if (!hash) {
+    const tx = contractCall(p).addMetadata({ sender, nonce }).build();
+    hash = await c.sendTransaction(await Transaction.signAndFinalize(tx, buildBasicAccountSigner(wallet.privateKey)));
+  }
+  // The public testnet node sometimes answers 502 for a moment; the transaction is already
+  // submitted by then, so keep waiting for it instead of giving up.
+  let outcome;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      outcome = await c.waitForTransactionFinalization(hash, 180_000);
+      break;
+    } catch (e) {
+      if (attempt >= 6) throw e;
+      await new Promise((r) => setTimeout(r, 3000 * attempt));
+    }
+  }
   const summary: any = outcome.summary;
   const failed = summary?.transactionType === "failed" || summary?.rejectReason;
   if (failed) {
     const reason = JSON.stringify(summary.rejectReason ?? summary, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
     throw new Error(`transaction ${TransactionHash.toHexString(hash)} was rejected: ${reason}`);
   }
-  return { txHash: TransactionHash.toHexString(hash), summary };
+  return { txHash: TransactionHash.toHexString(hash), summary, sponsored, notSponsoredBecause: sponsored ? null : why };
 }
 
 /**

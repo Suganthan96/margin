@@ -141,26 +141,33 @@ export async function startServer() {
     {
       title: "Publish on Margin",
       description:
-        "Publish an article for AI agents to buy. Each read pays the author's wallet directly. Licence: summarise-only, quote-with-credit or full-use.",
+        "Publish an article for AI agents to buy, as a verified author. Each read pays the author's own account directly. " +
+        "Needs MARGIN_AUTHOR_KEY, the publishing key from verifying on the Margin website. Licence: summarise-only, quote-with-credit or full-use.",
       inputSchema: {
         title: z.string().min(3).max(200),
         body: z.string().min(50).describe("Full article text in Markdown"),
         price: z.number().positive().max(100).describe("Price per read in CCD, e.g. 0.05"),
         licence: z.enum(["summarise-only", "quote-with-credit", "full-use"]),
-        author_wallet: z.string().optional().describe("Account that receives payments. Defaults to MARGIN_AUTHOR_WALLET."),
       },
     },
-    async ({ title, body, price, licence, author_wallet }) => {
-      const authorWallet = author_wallet ?? process.env.MARGIN_AUTHOR_WALLET;
-      if (!authorWallet || !isAddress(authorWallet)) {
-        return fail("Give author_wallet (the author's Concordium address), or set MARGIN_AUTHOR_WALLET.");
+    async ({ title, body, price, licence }) => {
+      const key = process.env.MARGIN_AUTHOR_KEY;
+      if (!key) {
+        return fail(
+          "Publishing is for verified authors. Verify with your Concordium Wallet at " +
+            `${config.siteUrl}/author/verify, then set MARGIN_AUTHOR_KEY to the publishing key it gives you.`,
+        );
       }
       try {
-        const r = await api<{ article: { id: number; title: string; price: number } }>("/articles", {
+        const r = await api<{ article: { id: number; title: string; price: number }; author: { name: string; wallet: string } }>("/articles", {
           method: "POST",
-          body: JSON.stringify({ title, body, price, licence, authorWallet }),
+          headers: { authorization: `Bearer ${key}` },
+          body: JSON.stringify({ title, body, price, licence }),
         });
-        return text(`Published #${r.article.id} "${r.article.title}" at ${r.article.price} CCD per read.\nPayments go to ${authorWallet}.`);
+        return text(
+          `Published #${r.article.id} "${r.article.title}" by ${r.author.name} (verified) at ${r.article.price} CCD per read.\n` +
+            `Each read pays ${r.author.wallet} directly.`,
+        );
       } catch (e) {
         return fail((e as Error).message);
       }

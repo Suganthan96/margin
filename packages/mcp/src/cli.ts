@@ -32,13 +32,21 @@ if (command === "setup") {
     process.exit(1);
   }
 } else if (command === "--help" || command === "-h" || command === "help") {
-  console.log(`margin402-mcp — buy and publish articles on Margin from Claude
+  console.log(`margin402-mcp: buy and publish articles on Margin from Claude (Concordium testnet)
 
-  npx margin402-mcp setup     Save your buyer wallet (asks for the address and private key, hidden)
-  npx margin402-mcp register  Register your agent now (otherwise it happens on your first purchase)
-  npx margin402-mcp           Start the MCP server (Claude runs this for you)
+  Buyers
+    npx margin402-mcp setup       Save your buyer wallet: address, and private key (typed hidden, stays on this machine)
+    npx margin402-mcp register    Register your agent now (otherwise it happens on your first purchase)
+    claude mcp add margin -s user -- npx -y margin402-mcp
 
-  claude mcp add margin -e MARGIN_API_URL=http://localhost:4000 -- npx -y margin402-mcp`);
+  Authors
+    Verify at https://margin-eight-wheat.vercel.app/author/verify to get a publishing key, then:
+    claude mcp add margin -s user -e MARGIN_AUTHOR_KEY=<your key> -- npx -y margin402-mcp
+
+  npx margin402-mcp               Start the MCP server (Claude runs this for you)
+
+  Options (environment): MARGIN_MAX_PRICE (0.1 CCD per article), MARGIN_DAILY_LIMIT (1 CCD per day),
+  MARGIN_AGENT_NAME, MARGIN_AGENT_DESCRIPTION, MARGIN_API_URL, MARGIN_WALLET_KEY_PATH`);
 } else {
   const { startServer } = await import("./server.js");
   await startServer();

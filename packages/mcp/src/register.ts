@@ -21,6 +21,8 @@ import type { Wallet } from "./wallet.js";
 
 const STATE = join(homedir(), ".margin", "agent.json");
 export const SCAN = "https://ccdexplorer.io/testnet/transaction";
+const fee = (sponsored: boolean, why: string | null) =>
+  sponsored ? " (fee paid by Margin)" : ` (fee paid by your wallet: ${why})`;
 const sha256 = (s: string | Buffer) => createHash("sha256").update(s).digest("hex");
 
 export interface AgentState {
@@ -140,12 +142,12 @@ export async function ensureRegistered(
       agent_uri: s.card1!.url,
       metadata_hash_hex: s.card1!.hash,
     });
-    const { txHash, summary } = await sendUpdate(w, payload);
+    const { txHash, summary, sponsored, notSponsoredBecause } = await sendUpdate(w, payload);
     const tokenId = mintedTokenId(summary);
     if (tokenId === null) throw new Error(`registered in ${txHash}, but couldn't read the new agent id from its events`);
     s = { ...s, step: "registered", registerTx: txHash, tokenId: tokenId.toString() };
     save(s);
-    log(`✓ Registered as agent #${s.tokenId}  ${SCAN}/${txHash}`);
+    log(`✓ Registered as agent #${s.tokenId}${fee(sponsored, notSponsoredBecause)}  ${SCAN}/${txHash}`);
   }
 
   if (s.step === "registered") {
@@ -170,7 +172,7 @@ export async function ensureRegistered(
       metadata_hash_hex: s.card2!.hash,
       sender: w.address,
     });
-    const { txHash } = await sendUpdate(w, payload);
+    const { txHash, sponsored, notSponsoredBecause } = await sendUpdate(w, payload);
     const t = await registryTool<{ token_address: string } | string>("token_address", {
       contract_index: payload.contract_address.index,
       contract_subindex: payload.contract_address.subindex,
@@ -178,7 +180,7 @@ export async function ensureRegistered(
     });
     s = { ...s, step: "pinned", pinTx: txHash, badge: typeof t === "string" ? t : t.token_address };
     save(s);
-    log(`✓ Badged card pinned on chain  ${SCAN}/${txHash}`);
+    log(`✓ Badged card pinned on chain${fee(sponsored, notSponsoredBecause)}  ${SCAN}/${txHash}`);
   }
 
   // pinned → confirm with the same public check any service would run
