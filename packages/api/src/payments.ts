@@ -22,8 +22,8 @@ function sponsorKey(): string | null {
   return JSON.parse(readFileSync(p, "utf8")).privateKey ?? null;
 }
 
-const sponsorAddress = process.env.SPONSOR_ADDRESS ?? "";
-const key = sponsorKey();
+export const sponsorAddress = process.env.SPONSOR_ADDRESS ?? "";
+export const key = sponsorKey();
 
 /** Null when the sponsor isn't configured: the API still serves previews, but can't sell. */
 export const facilitator =

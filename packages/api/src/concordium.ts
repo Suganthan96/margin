@@ -4,7 +4,7 @@ import { credentials } from "@grpc/grpc-js";
 import { AccountAddress } from "@concordium/web-sdk";
 import { ConcordiumGRPCNodeClient } from "@concordium/web-sdk/nodejs";
 
-const client = new ConcordiumGRPCNodeClient(
+export const client = new ConcordiumGRPCNodeClient(
   process.env.CONCORDIUM_GRPC_HOST ?? "grpc.testnet.concordium.com",
   Number(process.env.CONCORDIUM_GRPC_PORT ?? 20000),
   credentials.createSsl(),
