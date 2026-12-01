@@ -1,6 +1,6 @@
 {
   "name": "margin402-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MCP server for Margin: Claude buys articles from verified human authors with x402 on Concordium, and verified authors publish them. Agent registration and fees handled for you.",
   "keywords": [
     "mcp",
