@@ -3,7 +3,7 @@
  * The key never leaves this machine; Margin only receives the signed transaction,
  * adds its sponsor signature (it pays the gas) and submits it.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { AccountAddress, buildBasicAccountSigner } from "@concordium/web-sdk";
@@ -40,6 +40,7 @@ function logSpend(s: Spend) {
 }
 
 export interface Purchase {
+  receipt?: { receipt: unknown; signature: string; signer: string } | null;
   article: { id: number; title: string; licence: string; words: number; body: string };
   author: { name: string; wallet: string };
   payment: { amount: number; txHash: string; explorer: string };
@@ -86,5 +87,11 @@ export async function buy(wallet: Wallet, articleId: number, agentId: string): P
   const receipt = paid.headers.get("payment-response");
   const txHash: string = body.payment?.txHash ?? (receipt ? decodePaymentResponseHeader(receipt).transaction : "");
   logSpend({ time: Date.now(), amount, articleId, txHash });
+  // Keep the signed licence receipt: proof of what this agent may do with the text.
+  if (body.receipt && txHash) {
+    const dir = join(homedir(), ".margin", "receipts");
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    writeFileSync(join(dir, `${txHash}.json`), JSON.stringify(body.receipt, null, 2) + "\n", { mode: 0o600 });
+  }
   return body as Purchase;
 }

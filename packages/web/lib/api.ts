@@ -124,3 +124,14 @@ export async function getAgentDashboard(id: number): Promise<AgentDashboard | nu
 
 /** Whose dashboard /author shows until wallet login exists. */
 export const DEMO_AUTHOR_ID = usingExampleData ? ex.DEMO_AUTHOR_ID : Number(process.env.MARGIN_AUTHOR_ID ?? 1);
+
+export type AuditEntry = SaleView & { receiptUrl: string | null };
+
+/** Every sale, newest first, with the link to its signed licence receipt. */
+export async function getAudit(limit = 200): Promise<AuditEntry[]> {
+  if (API) return (await get<AuditEntry[]>(`/audit?limit=${limit}`)) ?? [];
+  return (await recentSales(limit)).map((x) => ({ ...x, receiptUrl: null }));
+}
+
+/** Where receipts can be verified (the public API), when running against the live API. */
+export const receiptVerifyUrl = API ? `${API}/receipts/verify` : null;

@@ -8,6 +8,7 @@ import { NotVerified, newChallenge, verifyAuthor } from "./identity.ts";
 import { EXPLORER_TX, facilitator, payerOf, requirementsFor, sponsorAddress, verifyAndSettle } from "./payments.ts";
 import { db } from "./db.ts";
 import { SponsorRefused, sponsorRegistryCall } from "./sponsor.ts";
+import { receiptFor, verifyReceipt } from "./receipts.ts";
 import * as store from "./store.ts";
 
 const app = express();
@@ -201,7 +202,9 @@ app.get("/articles/:id/content", async (req, res, next) => {
     store.recordSale({ articleId: art.id, agentId: agent.id, amount: art.price, txHash });
 
     res.set("PAYMENT-RESPONSE", encodePaymentResponseHeader(result.settled));
+    const receipt = receiptFor(txHash);
     res.json({
+      receipt,
       article: { id: art.id, title: art.title, licence: art.licence, words: art.words, body: art.body },
       author: { id: author.id, name: author.name, wallet: author.wallet },
       payment: { amount: art.price, asset: "CCD", txHash, explorer: `${EXPLORER_TX}${txHash}`, feePaidBy: "Margin" },
@@ -212,6 +215,32 @@ app.get("/articles/:id/content", async (req, res, next) => {
 });
 
 // ---------- publishing (used by the MCP package) ----------
+
+// ---------- Licence receipts and audit log ----------
+
+/** The signed licence receipt for a sale, by its payment transaction hash. */
+app.get("/receipts/:txHash", (req, res) => {
+  const r = /^[0-9a-f]{64}$/i.test(req.params.txHash) ? receiptFor(req.params.txHash.toLowerCase()) : null;
+  if (!r) return notFound(res, "receipt");
+  res.json(r);
+});
+
+/** Anyone can check a receipt an agent shows them. */
+app.post("/receipts/verify", async (req, res, next) => {
+  try {
+    const { receipt, signature } = req.body ?? {};
+    if (!receipt || typeof signature !== "string") return bad(res, "send { receipt, signature }");
+    res.json(await verifyReceipt(receipt, signature));
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Every sale, newest first: who bought what, under which licence, with which payment. */
+app.get("/audit", (req, res) => {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+  res.json(store.recentSales(limit).map((x) => ({ ...x, receiptUrl: `${publicUrl}/receipts/${x.sale.txHash}` })));
+});
 
 // ---------- Author verification (Concordium identity, zero-knowledge) ----------
 

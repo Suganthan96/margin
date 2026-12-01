@@ -125,6 +125,9 @@ export async function startServer() {
             `Bought "${p.article.title}" by ${p.author.name} for ${p.payment.amount} CCD (paid straight to the author; fee sponsored by Margin).`,
             `Transaction: ${p.payment.explorer}`,
             `Licence: ${p.article.licence}. Respect it when you use this text.`,
+            p.receipt
+              ? `Signed licence receipt: ${config.apiUrl}/receipts/${p.payment.txHash} (saved to ~/.margin/receipts/)`
+              : "",
             "",
             p.article.body,
           ].join("\n"),

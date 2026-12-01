@@ -9,6 +9,7 @@ export function Nav() {
       <Logo />
       <nav className="flex items-center gap-6 text-sm text-grey">
         <Link href="/articles" className="hover:text-ink">Articles</Link>
+        <Link href="/audit" className="hover:text-ink">Audit log</Link>
         <Link href="/author" className="hover:text-ink">Dashboard</Link>
       </nav>
     </header>
