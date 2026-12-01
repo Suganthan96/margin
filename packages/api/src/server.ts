@@ -1,11 +1,13 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymentResponseHeader } from "@x402/core/http";
 import { AgentRejected, verifyAgent } from "./agents.ts";
 import { isAddress, signedByAccount } from "./concordium.ts";
-import { EXPLORER_TX, facilitator, payerOf, requirementsFor, verifyAndSettle } from "./payments.ts";
+import { NotVerified, newChallenge, verifyAuthor } from "./identity.ts";
+import { EXPLORER_TX, facilitator, payerOf, requirementsFor, sponsorAddress, verifyAndSettle } from "./payments.ts";
 import { db } from "./db.ts";
+import { SponsorRefused, sponsorRegistryCall } from "./sponsor.ts";
 import * as store from "./store.ts";
 
 const app = express();
@@ -23,7 +25,17 @@ const bad = (res: Response, message: string) => res.status(400).json({ error: "b
 const publicUrl = (process.env.MARGIN_PUBLIC_URL ?? `http://localhost:${Number(process.env.PORT) || 4000}`).replace(/\/$/, "");
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, network: "concordium-testnet", publicUrl, payments: Boolean(facilitator) });
+  res.json({ ok: true, network: "concordium-testnet", publicUrl, payments: Boolean(facilitator), sponsor: facilitator ? sponsorAddress : null });
+});
+
+/** Margin pays the gas for agent registration calls (see sponsor.ts for exactly what it will co-sign). */
+app.post("/sponsor/registry", async (req, res, next) => {
+  try {
+    res.status(201).json(await sponsorRegistryCall(req.body?.transaction));
+  } catch (e) {
+    if (e instanceof SponsorRefused) return res.status(403).json({ error: "not_sponsored", message: e.message });
+    next(e);
+  }
 });
 
 // ---------- Agent Cards (hosted for buyer agents) ----------
@@ -201,16 +213,63 @@ app.get("/articles/:id/content", async (req, res, next) => {
 
 // ---------- publishing (used by the MCP package) ----------
 
+// ---------- Author verification (Concordium identity, zero-knowledge) ----------
+
+const keyHash = (k: string) => createHash("sha256").update(k).digest("hex");
+
+/** Step 1: the website asks for a one-time challenge and the statement to prove. */
+app.post("/authors/verify/challenge", (req, res) => {
+  const { wallet } = req.body ?? {};
+  if (!isAddress(wallet)) return bad(res, "wallet must be a Concordium account address");
+  res.json(newChallenge(wallet));
+});
+
+/**
+ * Step 2: the wallet's proof comes back. On success the author is verified and gets a
+ * publishing key, shown once. Only its hash is stored.
+ */
+app.post("/authors/verify", async (req, res, next) => {
+  try {
+    const { wallet, presentation, name } = req.body ?? {};
+    if (!isAddress(wallet)) return bad(res, "wallet must be a Concordium account address");
+    if (typeof presentation !== "string") return bad(res, "presentation must be the wallet's proof, as a JSON string");
+    if (name !== undefined && (typeof name !== "string" || name.trim().length < 2 || name.length > 60)) {
+      return bad(res, "name must be 2–60 characters");
+    }
+    let proof;
+    try {
+      proof = await verifyAuthor(wallet, presentation);
+    } catch (e) {
+      if (e instanceof NotVerified) return res.status(403).json({ error: "not_verified", message: e.message });
+      throw e;
+    }
+    const publishingKey = `mpk_${randomBytes(24).toString("base64url")}`;
+    const author = store.markAuthorVerified(store.upsertAuthor(wallet).id, name?.trim() || null, keyHash(publishingKey));
+    res.status(201).json({ author, proved: proof.proved, publishingKey });
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Publishing needs the key a verified author received; payments go to that author's proven account. */
 app.post("/articles", (req, res) => {
   const { title, body, price, licence, authorWallet } = req.body ?? {};
+  const key = req.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  const author = key ? store.findAuthorByPublishKey(keyHash(key)) : null;
+  if (!author) {
+    return res.status(401).json({
+      error: "author_not_verified",
+      message: "Publishing is for verified authors. Verify with your Concordium Wallet on the Margin website to get a publishing key.",
+    });
+  }
+  if (authorWallet !== undefined && authorWallet !== author.wallet) {
+    return res.status(403).json({ error: "wrong_wallet", message: `This key belongs to the author paid at ${author.wallet}.` });
+  }
   if (typeof title !== "string" || title.trim().length < 3 || title.length > 200) return bad(res, "title must be 3–200 characters");
   if (typeof body !== "string" || body.trim().length < 50) return bad(res, "body must be at least 50 characters");
   if (typeof price !== "number" || !(price > 0) || price > 100) return bad(res, "price must be a number between 0 and 100 CCD");
   if (!store.LICENCES.includes(licence)) return bad(res, `licence must be one of ${store.LICENCES.join(", ")}`);
-  if (!isAddress(authorWallet)) return bad(res, "authorWallet must be a Concordium account address");
 
-  // Next step: require the author's Concordium ID proof before publishing.
-  const author = store.upsertAuthor(authorWallet);
   const article = store.publishArticle({ authorId: author.id, title: title.trim(), body: body.trim(), price, licence });
   res.status(201).json({ article, author });
 });

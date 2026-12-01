@@ -15,9 +15,10 @@ const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
 const author = (r: Row) => ({
   id: r.id as number,
-  name: `Author #${r.id}`,
+  name: (r.name as string | null) || `Author #${r.id}`,
   wallet: r.wallet as string,
   verified: Boolean(r.verified),
+  verifiedAt: (r.verified_at as string | null) ?? null,
   joinedAt: r.joined_at as string,
 });
 
@@ -190,8 +191,20 @@ export function upsertAuthor(wallet: string) {
   return findAuthorByWallet(wallet)!;
 }
 
-export function markAuthorVerified(id: number) {
-  db.prepare("UPDATE authors SET verified = 1 WHERE id = ?").run(id);
+/** After a successful identity proof. Re-verifying replaces the publishing key. */
+export function markAuthorVerified(id: number, name: string | null, publishKeyHash: string) {
+  db.prepare("UPDATE authors SET verified = 1, verified_at = ?, name = COALESCE(?, name), publish_key_hash = ? WHERE id = ?").run(
+    now(),
+    name,
+    publishKeyHash,
+    id,
+  );
+  return getAuthor(id)!;
+}
+
+export function findAuthorByPublishKey(hash: string) {
+  const r = one("SELECT * FROM authors WHERE publish_key_hash = ? AND verified = 1", hash);
+  return r && author(r);
 }
 
 export function publishArticle(input: { authorId: number; title: string; body: string; price: number; licence: Licence }) {

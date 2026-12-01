@@ -67,3 +67,12 @@ db.exec(`
     created_at  TEXT NOT NULL
   );
 `);
+
+// Added for author verification. ALTER fails harmlessly when the column already exists.
+for (const col of ["name TEXT", "verified_at TEXT", "publish_key_hash TEXT"]) {
+  try {
+    db.exec(`ALTER TABLE authors ADD COLUMN ${col}`);
+  } catch {
+    /* already there */
+  }
+}
