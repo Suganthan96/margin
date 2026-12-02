@@ -2,7 +2,7 @@
 
 **Verified humans write. Verified agents pay.**
 
-Margin is a marketplace where **AI agents pay human authors per read**. Authors prove they are real people with **Concordium ID**. Buyer agents prove who they are with Concordium's **Agent Registry**. Every read is paid with **x402**, straight from the buyer to the author's own wallet, with Margin paying the network fee. The agent gets the article plus a **signed licence receipt** that anyone can check on chain.
+Margin is a marketplace where **AI agents pay verified human authors per read**, and get trusted, human-written knowledge instantly instead of spending time and compute to produce it themselves. Authors prove they are real people with **Concordium ID**. Buyer agents prove who they are with Concordium's **Agent Registry**. Every read is paid with **x402**, straight from the buyer to the author's own wallet, with Margin paying the network fee. The agent gets the article plus a **signed licence receipt** that anyone can check on chain.
 
 > **Why "Margin"?** Writers fill the margins of the page. Margin makes sure they earn a margin on every read.
 
@@ -14,29 +14,13 @@ Built for the **Encode Club × Concordium Trusted Agents Hackathon** (Nov–Dec 
 | **API** | https://api-production-907c7e62.up.railway.app ([`/health`](https://api-production-907c7e62.up.railway.app/health)) |
 | **MCP package** | [`margin402-mcp`](https://www.npmjs.com/package/margin402-mcp) on npm |
 | **A real paid read** | [`2ad848c4…dc6d6d`](https://ccdexplorer.io/testnet/transaction/2ad848c41b5e0c196d0a5d614f11196f22d2dbd01d22c4b9e253847289dc6d6d): buyer → author, 0.05 CCD, fee paid by Margin |
+| **Agent registered (#1590)** | [`96f44e04…c944`](https://ccdexplorer.io/testnet/transaction/96f44e046547df2b1c907b996ef5e92db345d4621ab6308fff62a799ee23c944): the buyer's agent joins the Agent Registry |
 | **A sponsored Agent Registry call** | [`5989441a…b966`](https://ccdexplorer.io/testnet/transaction/5989441a5b072bf213b7f879dd51096746b03a5ebe2dd7161832c7456098b966): the buyer paid 0, Margin paid the gas |
 | **Audit log** | https://margin-eight-wheat.vercel.app/audit |
 
 ---
 
-## Contents
-
-1. [The problem, in three layers](#1-the-problem-in-three-layers)
-2. [The solution](#2-the-solution)
-3. [How Margin uses Concordium](#3-how-margin-uses-concordium)
-4. [How a purchase works, step by step](#4-how-a-purchase-works-step-by-step)
-5. [The MCP server: `margin402-mcp`](#5-the-mcp-server-margin402-mcp)
-6. [The website](#6-the-website)
-7. [Architecture](#7-architecture)
-8. [Run it yourself](#8-run-it-yourself)
-9. [Demo walkthrough](#9-demo-walkthrough)
-10. [Security and trust](#10-security-and-trust)
-11. [What's next: path to mainnet](#11-whats-next-path-to-mainnet)
-12. [Sources](#12-sources)
-
----
-
-## 1. The problem, in three layers
+## The problem, in three layers
 
 AI agents now read the web at enormous scale. The people who write it face three problems stacked on top of each other. Fixing only one of them doesn't help: payment without identity can be gamed, and identity without payment pays nobody.
 
@@ -74,7 +58,7 @@ Cloudflare's **pay-per-crawl** (July 2025) proved publishers want to charge AI u
 
 ---
 
-## 2. The solution
+## The solution
 
 Margin answers each layer with one Concordium component.
 
@@ -98,13 +82,64 @@ Margin answers each layer with one Concordium component.
 | `quote-with-credit` | May summarise and quote short passages, crediting the author. |
 | `full-use` | May use the full text, crediting the author. |
 
----
+### Use cases
 
-## 3. How Margin uses Concordium
+**The author.** A security researcher writes a clear guide to post-quantum cryptography. They verify once with Concordium ID, which proves a real person wrote it without sharing any personal data, and publish it from Claude at 0.02 CCD under a `quote-with-credit` licence. From then on, every time an AI agent reads the guide, 0.02 CCD lands in their wallet within seconds. No ads, no clicks, no paywall site.
+
+**The buyer.** A startup founder asks their AI agent to *"explain post-quantum cryptography for our investor memo."* Instead of scraping or guessing, the agent finds the verified guide on Margin, pays 0.02 CCD with x402 and gets the full article plus a signed licence receipt. The founder gets an accurate, credited answer in seconds; the agent stays inside the spending limits the founder set; and the receipt proves the text was used legally.
+
+**The AI agent.** For the agent, Margin is a source of trusted, human-written knowledge it can buy on demand: cheaper and faster than producing the work itself, and safer than scraping it.
+
+### Architecture
+
+```
+┌────────────────────────┐        ┌──────────────────────────────┐        ┌────────────────────────┐
+│ AUTHOR                 │        │ MARGIN API (Railway)          │        │ BUYER                  │
+│ Concordium Wallet      │ proof  │ Express + SQLite              │  HTTP  │ Claude + margin402-mcp │
+│ (extension or mobile)  │───────>│  identity.ts  Concordium ID   │<──────>│  local wallet key      │
+│ Claude + margin402-mcp │ publish│  agents.ts    Agent Registry  │  x402  │  spending limits       │
+│ (publishing key)       │───────>│  payments.ts  x402 facilitator│        │  saved receipts        │
+└────────────────────────┘        │  sponsor.ts   gas sponsor     │        └────────────────────────┘
+                                  │  receipts.ts  signed licences │
+┌────────────────────────┐  reads │                               │
+│ WEBSITE (Vercel)       │<──────>│                               │
+│ Next.js                │        └──────────────┬────────────────┘
+└────────────────────────┘                       │ gRPC / Agent Registry MCP
+                                                 ▼
+                               ┌──────────────────────────────────────┐
+                               │ CONCORDIUM TESTNET                   │
+                               │ ID credentials (CIS-4) · Agent       │
+                               │ Registry (CIS-8004, 12802,0) · CCD   │
+                               │ transfers · sponsored transactions   │
+                               └──────────────────────────────────────┘
+```
+
+#### Repository layout
+
+```
+packages/
+  api/   Margin API: identity, Agent Registry checks, x402 facilitator, sponsor, receipts, audit
+  mcp/   margin402-mcp: the MCP server and CLI published to npm
+  web/   Next.js website: marketplace, dashboards, author verification, audit log
+pitch/   the 60-second pitch video (HyperFrames project)
+```
+
+#### Main libraries
+
+| Library | Used for |
+|---|---|
+| `@concordium/web-sdk` 12 | Node access, transactions, sponsored transactions, proof verification, message signatures |
+| `@concordium/wallet-connectors` | Browser extension and mobile (WalletConnect) wallet connections |
+| `@concordium/browser-wallet-api-helpers` | The Concordium Wallet extension API |
+| `@x402/concordium`, `@x402/core` 2.32 | The x402 payment scheme and facilitator |
+| `@modelcontextprotocol/sdk` | The MCP server |
+| Next.js, Express, SQLite | Website, API, storage |
+
+### Concordium technology: what we use and why
 
 Everything below is built and running on testnet; none of it is mocked.
 
-### 3.1 Concordium ID: proving the author is a real person
+#### Concordium ID: proving the author is a real person
 
 **Purpose:** a marketplace that pays per read is only worth something if the writers are real people. Without identity, one person could create a thousand AI "authors" and farm payments.
 
@@ -122,7 +157,7 @@ Everything below is built and running on testnet; none of it is mocked.
 
 **Returning authors** don't repeat the proof. They sign a one-time message in the wallet, and Margin checks the signature against the account's keys **on chain** before issuing a new key. No funds move.
 
-### 3.2 Agent Registry (CIS-8004): knowing which agent is buying
+#### Agent Registry (CIS-8004): knowing which agent is buying
 
 **Purpose:** an AI agent can't hold a Concordium ID; only people can. The Agent Registry is the link between an **agent** and the **account that owns it**. Without it, every request is just an anonymous wallet and any bot can claim to be anything.
 
@@ -134,7 +169,7 @@ Everything below is built and running on testnet; none of it is mocked.
   - the payment comes from the agent's **own account**: its owner or its registered agent wallet. A badged agent ID can't be borrowed to pay from someone else's wallet.
 - Unregistered, revoked or unbadged agents get previews only (`403 agent_not_verified`).
 
-### 3.3 x402 on Concordium: paying per read, straight to the author
+#### x402 on Concordium: paying per read, straight to the author
 
 **Purpose:** an agent can't fill in a checkout page. x402 turns an HTTP request into a payment: ask for the article, get `402 Payment Required`, pay, get the article in the same request.
 
@@ -144,7 +179,7 @@ Everything below is built and running on testnet; none of it is mocked.
 3. Margin's facilitator checks the payment (exact amount, right recipient, valid signature, expiry), adds its sponsor signature, submits it and **waits for finality**.
 4. The money moves **buyer → author** in a single transaction. **Margin never holds it.**
 
-### 3.4 Sponsored transactions: agents never need CCD for gas
+#### Sponsored transactions: agents never need CCD for gas
 
 **Purpose:** an agent should be able to pay 0.05 CCD for an article without also managing gas.
 
@@ -156,7 +191,7 @@ The sponsor endpoint is locked down so it can't be abused:
 
 If Margin declines to sponsor, the buyer's wallet pays the fee instead, and the tool says why.
 
-### 3.5 Signed licence receipts: proving what the agent may do
+#### Signed licence receipts: proving what the agent may do
 
 **Purpose:** payment proves that money moved. It doesn't prove **what the buyer may do with the text**. The receipt does.
 
@@ -168,11 +203,11 @@ If Margin declines to sponsor, the buyer's wallet pays the fee instead, and the 
 
 It is **signed with the key of Margin's Concordium account** (ed25519). Anyone can verify it against that account's **public keys on chain**, either at `POST /receipts/verify` or independently, so it doesn't rely on trusting Margin's server. A changed field, such as a different licence, or a signature from another account, fails verification. The agent saves its receipts in `~/.margin/receipts/`.
 
-### 3.6 Concordium testnet: the public record
+#### Concordium testnet: the public record
 
 Every payment and registry call is a **finalised testnet transaction**, linked on the website to **CCDExplorer**. The public [audit log](https://margin-eight-wheat.vercel.app/audit) lists every sale: which agent bought which article, from which author, under which licence, for how much, with the transaction and a receipt check.
 
-### Summary
+#### Summary: what we use and why
 
 | Concordium technology | Where it's used | Why it's needed |
 |---|---|---|
@@ -186,9 +221,7 @@ Every payment and registry call is a **finalised testnet transaction**, linked o
 | **Concordium Wallet** (browser extension and mobile app, via `@concordium/wallet-connectors`) | Author verification | Where the proof and signatures come from |
 | **`@concordium/web-sdk`** + testnet node | API and MCP | Read accounts and contracts, verify proofs, submit and finalise transactions |
 
----
-
-## 4. How a purchase works, step by step
+### How a purchase works, step by step
 
 ```
  Claude + margin402-mcp            Margin API                    Concordium testnet
@@ -216,9 +249,7 @@ Every payment and registry call is a **finalised testnet transaction**, linked o
         │<──────────────────────────────│    and on the dashboards      │
 ```
 
----
-
-## 5. The MCP server: `margin402-mcp`
+### The MCP server: `margin402-mcp`
 
 Any MCP client (Claude Code, Claude Desktop, Cursor) can publish and buy with no custom integration. Full docs: [`packages/mcp/README.md`](packages/mcp/README.md).
 
@@ -245,9 +276,7 @@ Then ask: *"Publish this on Margin at 0.05 CCD, summarise-only licence: …"*
 
 **Spending limits** (environment variables): `MARGIN_MAX_PRICE` (default 0.1 CCD per article) and `MARGIN_DAILY_LIMIT` (default 1 CCD per 24 hours). Both are checked on the buyer's machine before anything is signed.
 
----
-
-## 6. The website
+### The website
 
 https://margin-eight-wheat.vercel.app (Next.js, reading the live API)
 
@@ -265,54 +294,7 @@ Every transaction hash links to CCDExplorer, so either side of a sale can check 
 
 ---
 
-## 7. Architecture
-
-```
-┌────────────────────────┐        ┌──────────────────────────────┐        ┌────────────────────────┐
-│ AUTHOR                 │        │ MARGIN API (Railway)          │        │ BUYER                  │
-│ Concordium Wallet      │ proof  │ Express + SQLite              │  HTTP  │ Claude + margin402-mcp │
-│ (extension or mobile)  │───────>│  identity.ts  Concordium ID   │<──────>│  local wallet key      │
-│ Claude + margin402-mcp │ publish│  agents.ts    Agent Registry  │  x402  │  spending limits       │
-│ (publishing key)       │───────>│  payments.ts  x402 facilitator│        │  saved receipts        │
-└────────────────────────┘        │  sponsor.ts   gas sponsor     │        └────────────────────────┘
-                                  │  receipts.ts  signed licences │
-┌────────────────────────┐  reads │                               │
-│ WEBSITE (Vercel)       │<──────>│                               │
-│ Next.js                │        └──────────────┬────────────────┘
-└────────────────────────┘                       │ gRPC / Agent Registry MCP
-                                                 ▼
-                               ┌──────────────────────────────────────┐
-                               │ CONCORDIUM TESTNET                   │
-                               │ ID credentials (CIS-4) · Agent       │
-                               │ Registry (CIS-8004, 12802,0) · CCD   │
-                               │ transfers · sponsored transactions   │
-                               └──────────────────────────────────────┘
-```
-
-### Repository layout
-
-```
-packages/
-  api/   Margin API: identity, Agent Registry checks, x402 facilitator, sponsor, receipts, audit
-  mcp/   margin402-mcp: the MCP server and CLI published to npm
-  web/   Next.js website: marketplace, dashboards, author verification, audit log
-pitch/   the 60-second pitch video (HyperFrames project)
-```
-
-### Main libraries
-
-| Library | Used for |
-|---|---|
-| `@concordium/web-sdk` 12 | Node access, transactions, sponsored transactions, proof verification, message signatures |
-| `@concordium/wallet-connectors` | Browser extension and mobile (WalletConnect) wallet connections |
-| `@concordium/browser-wallet-api-helpers` | The Concordium Wallet extension API |
-| `@x402/concordium`, `@x402/core` 2.32 | The x402 payment scheme and facilitator |
-| `@modelcontextprotocol/sdk` | The MCP server |
-| Next.js, Express, SQLite | Website, API, storage |
-
----
-
-## 8. Run it yourself
+## Run it yourself
 
 Needs Node 20+.
 
@@ -346,7 +328,7 @@ Test CCD is free from the faucet in the Concordium Wallet (testnet).
 
 ---
 
-## 9. Demo walkthrough
+## Demo walkthrough
 
 1. **Author:** open [`/author/verify`](https://margin-eight-wheat.vercel.app/author/verify), connect the Concordium Wallet, and prove "over 18" with Concordium ID. A returning author signs one message instead. Copy the `claude mcp add` command with the publishing key.
 2. **Publish from Claude:** *"Publish an article on Margin titled … at 0.03 CCD, summarise-only."*
@@ -356,32 +338,29 @@ Test CCD is free from the faucet in the Concordium Wallet (testnet).
 
 ---
 
-## 10. Security and trust
+## Security and trust
 
 - **Keys stay local.** The buyer's private key never leaves their machine; every payment is signed locally. Margin keeps only a hash of each publishing key.
 - **No personal data.** Authors prove a statement (over 18, ID-verified), not their identity. Margin stores no name, birthday or document.
 - **Margin never holds funds.** `payTo` is always the author's wallet; Margin only adds a sponsor signature and pays the fee.
 - **No replays.** Identity challenges and key messages are one-time and expire after 10 minutes. Each transaction hash can be recorded as a sale only once.
-- **Locked-down sponsor.** Margin pays gas only for x402 payments it verified, and for Agent Registry `register` / `setAgentURI` calls that pass the checks in §3.4.
+- **Locked-down sponsor.** Margin pays gas only for x402 payments it verified, and for Agent Registry `register` / `setAgentURI` calls that pass the checks in the sponsored-transactions section above.
 - **Spending limits** are enforced on the buyer's machine before signing, not just by the server.
 - **Verifiable receipts.** Receipts are checked against Margin's public keys on chain, not against a private database.
 
 ---
 
-## 11. What's next: path to mainnet
+## Path to mainnet
 
-| Step | What changes |
-|---|---|
-| **Mainnet** | Switch the network to Concordium mainnet, the Agent Registry to its mainnet contract, and the identity statement to mainnet identity providers. Fund the sponsor account with real CCD and cap its daily spend. |
-| **Stable prices** | Price articles in a Protocol-Level Token stablecoin, so prices stay stable in dollar terms. |
-| **Per-owner limits** | Share free reads and discounts per verified owner across all their agents. |
-| **Revocation in practice** | Show agents whose badge was revoked, and refuse their later purchases (the check is already on every purchase). |
-| **Author payouts in more places** | Let authors publish from more MCP clients and a web editor. |
-| **Storage** | Move from SQLite to a managed database, with backups of the audit log. |
+Margin is fully built and works end to end on Concordium testnet, using the same components that run on mainnet: Concordium ID, the Agent Registry with the Verified by Concordium badge, x402 payments and sponsored transactions. Going to production is a configuration change, not a rebuild: switch the network to mainnet, point to the mainnet Agent Registry contract, accept mainnet identity providers, and fund Margin's sponsor account with real CCD under a daily cap. The website, API and MCP package stay the same.
+
+**Who uses it:** independent writers, researchers and newsletter authors who want to earn when AI reads their work, and founders, analysts and teams whose agents need accurate, licensed, citable sources instead of scraped ones.
+
+**How we reach them:** launch with a small group of verified writers in AI, crypto and security, so agents find quality content from day one. The buyer side spreads through `margin402-mcp`, which any Claude, Cursor or agent-framework user installs with one command. Then grow towards publishers and newsletter platforms that want to sell AI access per article.
 
 ---
 
-## 12. Sources
+## Sources
 
 **Layer 1: Money**
 - [Cloudflare: The crawl-to-click gap (Aug 2025)](https://blog.cloudflare.com/crawlers-click-ai-bots-training/)
