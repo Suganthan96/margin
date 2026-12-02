@@ -114,5 +114,5 @@ export async function setup() {
   console.log(`  ${green("✓")} Balance: ${result.balance.toLocaleString()} CCD`);
   console.log(`  ${green("✓")} Saved to ${config.walletPath}\n`);
   console.log("  Next, add Margin to Claude Code:\n");
-  console.log(dim("    claude mcp add margin -e MARGIN_API_URL=http://localhost:4000 -- npx -y margin402-mcp\n"));
+  console.log(dim("    claude mcp add margin -s user -- npx -y margin402-mcp\n"));
 }

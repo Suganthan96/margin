@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 /**
  * The MCP server Claude talks to over stdio.
  * Never write to stdout here except through the transport: stdout is the protocol channel.
@@ -9,6 +10,9 @@ import { config } from "./config.js";
 import { NotBought, buy, spentToday } from "./pay.js";
 import { ensureRegistered, loadAgent } from "./register.js";
 import { checkOnChain, isAddress, loadWallet } from "./wallet.js";
+
+/** This package's own version, as published on npm. */
+const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
 const text = (s: string) => ({ content: [{ type: "text" as const, text: s }] });
 const fail = (s: string) => ({ content: [{ type: "text" as const, text: s }], isError: true });
@@ -37,7 +41,7 @@ type ArticleView = {
 };
 
 export async function startServer() {
-  const server = new McpServer({ name: "margin", version: "0.1.0" });
+  const server = new McpServer({ name: "margin", version: VERSION });
 
   server.registerTool(
     "search_articles",

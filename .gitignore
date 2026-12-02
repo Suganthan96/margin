@@ -13,3 +13,4 @@ dist/
 packages/api/data/
 *.tsbuildinfo
 .vercel
+pitch/

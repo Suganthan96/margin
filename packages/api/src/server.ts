@@ -4,7 +4,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymentResponseHeader } from "@x402/core/http";
 import { AgentRejected, verifyAgent } from "./agents.ts";
 import { isAddress, signedByAccount } from "./concordium.ts";
-import { NotVerified, newChallenge, verifyAuthor } from "./identity.ts";
+import { NotVerified, checkKeySignature, newChallenge, newKeyMessage, verifyAuthor } from "./identity.ts";
 import { EXPLORER_TX, facilitator, payerOf, requirementsFor, sponsorAddress, verifyAndSettle } from "./payments.ts";
 import { db } from "./db.ts";
 import { SponsorRefused, sponsorRegistryCall } from "./sponsor.ts";
@@ -275,6 +275,44 @@ app.post("/authors/verify", async (req, res, next) => {
     const publishingKey = `mpk_${randomBytes(24).toString("base64url")}`;
     const author = store.markAuthorVerified(store.upsertAuthor(wallet).id, name?.trim() || null, keyHash(publishingKey));
     res.status(201).json({ author, proved: proof.proved, publishingKey });
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Whether an account already belongs to a verified author (public: the dashboard shows the same). */
+app.get("/authors/status/:wallet", (req, res) => {
+  if (!isAddress(req.params.wallet)) return bad(res, "not a Concordium account address");
+  const a = store.findAuthorByWallet(req.params.wallet);
+  res.json(a ? { verified: a.verified, authorId: a.id, name: a.name, verifiedAt: a.verifiedAt } : { verified: false });
+});
+
+/** Returning author, step 1: a one-time message to sign in the wallet. */
+app.post("/authors/key/challenge", (req, res) => {
+  const { wallet } = req.body ?? {};
+  if (!isAddress(wallet)) return bad(res, "wallet must be a Concordium account address");
+  if (!store.findAuthorByWallet(wallet)?.verified) {
+    return res.status(403).json({ error: "not_verified", message: "This account isn't a verified author yet. Verify first." });
+  }
+  res.json({ message: newKeyMessage(wallet) });
+});
+
+/** Returning author, step 2: the wallet signature proves control of the verified account; issue a new key. */
+app.post("/authors/key", async (req, res, next) => {
+  try {
+    const { wallet, message, signature } = req.body ?? {};
+    if (!isAddress(wallet) || typeof message !== "string" || !signature) return bad(res, "send { wallet, message, signature }");
+    const author = store.findAuthorByWallet(wallet);
+    if (!author?.verified) return res.status(403).json({ error: "not_verified", message: "This account isn't a verified author yet." });
+    try {
+      await checkKeySignature(wallet, message, signature);
+    } catch (e) {
+      if (e instanceof NotVerified) return res.status(403).json({ error: "bad_signature", message: e.message });
+      throw e;
+    }
+    const publishingKey = `mpk_${randomBytes(24).toString("base64url")}`;
+    const updated = store.rotatePublishKey(author.id, keyHash(publishingKey));
+    res.status(201).json({ author: updated, proved: "already verified with your Concordium identity", publishingKey });
   } catch (e) {
     next(e);
   }

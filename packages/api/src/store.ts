@@ -202,6 +202,12 @@ export function markAuthorVerified(id: number, name: string | null, publishKeyHa
   return getAuthor(id)!;
 }
 
+/** A new publishing key for an already-verified author; the old one stops working. */
+export function rotatePublishKey(id: number, publishKeyHash: string) {
+  db.prepare("UPDATE authors SET publish_key_hash = ? WHERE id = ? AND verified = 1").run(publishKeyHash, id);
+  return getAuthor(id)!;
+}
+
 export function findAuthorByPublishKey(hash: string) {
   const r = one("SELECT * FROM authors WHERE publish_key_hash = ? AND verified = 1", hash);
   return r && author(r);

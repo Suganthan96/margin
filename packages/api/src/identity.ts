@@ -12,7 +12,7 @@
  *      account that receives the money is the one a verified person controls
  */
 import { randomBytes } from "node:crypto";
-import { CredentialRegistrationId } from "@concordium/web-sdk";
+import { AccountAddress, CredentialRegistrationId, verifyMessageSignature } from "@concordium/web-sdk";
 import { verifyPresentation } from "@concordium/web-sdk/wasm";
 import { CIS4 } from "@concordium/web-sdk/cis4";
 import { VerifiablePresentation } from "@concordium/web-sdk";
@@ -106,4 +106,34 @@ export async function verifyAuthor(wallet: string, presentationJson: string) {
     fail(`the proof came from account ${account.accountAddress.address}, not ${wallet}; choose the payout account in the wallet`);
   }
   return { wallet, proved: `over ${MINIMUM_AGE}, identity issued by a Concordium identity provider` };
+}
+
+// ---------- Returning authors: prove control of the account with a wallet signature ----------
+
+
+const keyRequests = new Map<string, { wallet: string; expires: number }>();
+
+/** A one-time message for an already-verified author to sign in their wallet. */
+export function newKeyMessage(wallet: string) {
+  for (const [k, v] of keyRequests) if (v.expires < Date.now()) keyRequests.delete(k);
+  const nonce = randomBytes(16).toString("hex");
+  const message = `Margin: issue a new publishing key for ${wallet}. One-time code ${nonce}. This doesn't move any funds.`;
+  keyRequests.set(message, { wallet, expires: Date.now() + CHALLENGE_TTL });
+  return message;
+}
+
+/** True when `signature` is the account's own wallet signature over the one-time message issued to it. */
+export async function checkKeySignature(wallet: string, message: string, signature: unknown) {
+  const issued = keyRequests.get(message);
+  if (!issued || issued.expires < Date.now()) fail("the request expired; please start again");
+  if (issued!.wallet !== wallet) fail("this message was issued for a different account");
+  keyRequests.delete(message);
+  const info = await client.getAccountInfo(AccountAddress.fromBase58(wallet));
+  let ok = false;
+  try {
+    ok = await verifyMessageSignature(message, signature as never, info);
+  } catch {
+    ok = false;
+  }
+  if (!ok) fail("the signature isn't from this account's key");
 }
